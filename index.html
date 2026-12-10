@@ -48,10 +48,21 @@
         }
 
         /* ── Everything sits above bg ── */
-        nav, main, #admin-panel,
-        #scanner-modal, #admin-login-modal, #message-modal {
+        main, #admin-panel {
             position: relative;
             z-index: 1;
+        }
+
+        /* ── Floating Modals (fixed above nav & page content) ── */
+        #scanner-modal, #admin-login-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+        }
+        #message-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 60;
         }
 
         /* ── Nav ── */
@@ -397,7 +408,7 @@
         <div id="manual-input-box" class="hidden rounded-xl border border-[var(--border)] p-3.5 space-y-2" style="background:rgba(216,209,199,0.4);">
             <label class="text-[11px] font-medium block" style="color:var(--muted);">請輸入打卡代碼：</label>
             <div class="flex gap-2">
-                <input type="text" id="manual-code-input" placeholder="例如：FISH-STUDIO"
+                <input type="text" id="manual-code-input" placeholder="例如：TKU41-STUDIO"
                     class="w-full uppercase font-mono tracking-wider text-sm">
                 <button onclick="submitManualCode()" class="btn-primary px-4 py-2 text-xs whitespace-nowrap">確認</button>
             </div>
@@ -425,8 +436,9 @@
 
 <!-- ═══════ CAMERA SCANNER MODAL ═══════ -->
 <div id="scanner-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4"
+    onclick="if (event.target === this) stopCameraScan()"
     style="background:rgba(30,40,71,0.55); backdrop-filter:blur(10px);">
-    <div class="card p-5 max-w-sm w-full space-y-4 shadow-2xl">
+    <div class="card p-5 max-w-sm w-full max-h-[90vh] overflow-y-auto space-y-4 shadow-2xl">
         <div class="flex justify-between items-center border-b border-[var(--border)] pb-3">
             <h3 class="font-bold text-sm flex items-center gap-2" style="color:var(--ink);">
                 <i class="fa-solid fa-camera" style="color:var(--navy-lt);"></i> 對準 QR Code 掃描
@@ -1666,6 +1678,7 @@
         errorMsg.classList.add('hidden');
         spinner.classList.remove('hidden');
         modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
         if (!html5QrCode) html5QrCode = new Html5Qrcode("qr-reader");
         const cfg = { fps: 10, qrbox: { width: 220, height: 220 } };
         try {
@@ -1689,10 +1702,14 @@
 
     window.stopCameraScan = function() {
         const modal = document.getElementById('scanner-modal');
-        if (html5QrCode && html5QrCode.isScanning) {
-            html5QrCode.stop().then(() => modal.classList.add('hidden')).catch(() => modal.classList.add('hidden'));
-        } else {
+        const hideModal = () => {
             modal.classList.add('hidden');
+            document.body.style.overflow = '';
+        };
+        if (html5QrCode && html5QrCode.isScanning) {
+            html5QrCode.stop().then(hideModal).catch(hideModal);
+        } else {
+            hideModal();
         }
     };
 
