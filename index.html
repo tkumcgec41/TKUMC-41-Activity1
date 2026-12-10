@@ -748,7 +748,7 @@
     import { getFirestore, doc, getDoc, setDoc, updateDoc, increment, collection, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // ════════════════════════════════════════════════════════════════════
-    // ★ 正式後端設定區：請將 Google Apps Script 部署後的 /exec 網址貼於此 ★
+    // ★ 正式後端設定區：已填入 Google Apps Script 部署後的 /exec 網址 ★
     // ════════════════════════════════════════════════════════════════════
     const BACKEND_CONFIG = {
         gasWebAppUrl: 'https://script.google.com/macros/s/AKfycbxwN4qs7yzNmJlF2MJTl2VQeTsDGoXRlHsngYJw0WQbRUQUDY8cDSbUa7dayT248RpB/exec',
@@ -818,8 +818,8 @@
         try {
             let cid = localStorage.getItem(CARD_ID_KEY);
             if (!cid) {
-                const rand = (window.crypto && crypto.randomUUID)
-                    ? crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
+                const rand = (window.crypto && window.crypto.randomUUID)
+                    ? window.crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()
                     : Math.random().toString(36).substring(2, 10).toUpperCase();
                 cid = `TKU41-${rand}`;
                 localStorage.setItem(CARD_ID_KEY, cid);
