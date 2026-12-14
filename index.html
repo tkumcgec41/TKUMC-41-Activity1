@@ -804,8 +804,9 @@
         { id: 'bizou',   name: '畢籌會',      code: 'BIZOU-STUDIO', logo: 'LOGO/畢籌會.jpg'         }
     ];
 
-    // ── LocalStorage 持久化儲存鍵值 ──
+    // ── LocalStorage / SessionStorage 持久化儲存鍵值 ──
     const STORAGE_KEY          = 'studio_stamp_progress_v1';
+    const STORAGE_BACKUP_KEY   = 'studio_stamp_progress_backup_v1';
     const COMPLETED_LOGGED_KEY = 'studio_stamp_completed_logged_v2';
     const CARD_ID_KEY          = 'studio_stamp_card_id_v1';
     const GAS_URL_STORAGE_KEY  = 'studio_stamp_gas_url_v1';
@@ -844,32 +845,54 @@
 
     const visitorCardId = getOrCreateCardId();
 
-    // 從 localStorage 讀取既有打卡紀錄
+    // 從 localStorage / sessionStorage 讀取既有打卡紀錄（尚未集滿 7 組前刷新不會遺失；若已集滿 7 組則於刷新後重置回初始頁面）
     function loadSavedProgress() {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEY);
-            if (saved) {
-                const parsed = JSON.parse(saved);
+        const validIds = new Set(STUDIOS.map(s => s.id));
+        const candidates = [];
+        try { candidates.push(localStorage.getItem(STORAGE_KEY)); } catch {}
+        try { candidates.push(sessionStorage.getItem(STORAGE_BACKUP_KEY)); } catch {}
+
+        for (const raw of candidates) {
+            if (!raw) continue;
+            try {
+                const parsed = JSON.parse(raw);
                 if (Array.isArray(parsed)) {
-                    const validIds = new Set(STUDIOS.map(s => s.id));
-                    return new Set(parsed.filter(id => validIds.has(id)));
+                    const filtered = parsed.filter(id => validIds.has(id));
+                    if (filtered.length >= STUDIOS.length) {
+                        clearSavedProgress();
+                        return new Set();
+                    }
+                    if (filtered.length > 0) return new Set(filtered);
                 }
+            } catch (err) {
+                console.warn("讀取本機打卡紀錄失敗:", err);
             }
-        } catch (err) {
-            console.warn("讀取本機打卡紀錄失敗:", err);
         }
         return new Set();
     }
 
+    function clearSavedProgress() {
+        try { localStorage.removeItem(STORAGE_KEY); } catch {}
+        try { sessionStorage.removeItem(STORAGE_BACKUP_KEY); } catch {}
+    }
+
+    // 將目前打卡紀錄同時寫入 localStorage 與 sessionStorage 雙重保存
     function saveProgress() {
+        const serialized = JSON.stringify([...userProgress]);
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify([...userProgress]));
+            localStorage.setItem(STORAGE_KEY, serialized);
         } catch (err) {
-            console.warn("儲存本機打卡紀錄失敗:", err);
+            console.warn("儲存 localStorage 打卡紀錄失敗:", err);
+        }
+        try {
+            sessionStorage.setItem(STORAGE_BACKUP_KEY, serialized);
+        } catch (err) {
+            console.warn("儲存 sessionStorage 備援紀錄失敗:", err);
         }
     }
 
     let userProgress = loadSavedProgress();
+    if (userProgress.size > 0 && userProgress.size < STUDIOS.length) saveProgress();
     let html5QrCode  = null;
 
     // ── Utils (Asia/Taipei) ──
@@ -1788,6 +1811,18 @@
         renderStampGrid();
         renderAdminQRList();
         initAuthAndTraffic();
+
+        // 頁面重新整理或背景切換前再次確保未集滿的進度已妥善保存
+        window.addEventListener('beforeunload', () => {
+            if (userProgress.size > 0 && userProgress.size < STUDIOS.length) {
+                saveProgress();
+            }
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden' && userProgress.size > 0 && userProgress.size < STUDIOS.length) {
+                saveProgress();
+            }
+        });
 
         document.getElementById('admin-password-input')?.addEventListener('keydown', e => {
             if (e.key === 'Enter') verifyAdminPassword();
